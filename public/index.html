@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REU Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:opsz,wght@7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#18222c;--muted:#5b6874;--line:#d3dae1;--accent:#0e6a5a;--accent-ink:#fff;--soft:#e1f0ec;--warn:#9a5b00;--warn-bg:#fdf0d5;--bad:#8a8f96;--err:#a4262c}
+@media (prefers-color-scheme:dark){:root{--bg:#12181d;--panel:#1a2229;--ink:#e6ebef;--muted:#9aa7b3;--line:#2c3740;--accent:#5fc2ab;--accent-ink:#0b1a16;--soft:#1d3a34;--warn:#f0b955;--warn-bg:#3a2e12;--bad:#6f7b86;--err:#ff8f94}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;padding:0 clamp(12px,3vw,32px) 48px}
+:root{padding-top:env(safe-area-inset-top,0px)}
+h1{font:600 28px/1.15 Literata,Georgia,serif;margin:0}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:28px 0 18px;flex-wrap:wrap}
+header p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 10px}
+.search{display:flex;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.search input[type=text]{flex:1 1 260px;font-size:17px;padding:9px 12px}
+.search label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+#status{min-height:22px;margin:10px 2px;color:var(--muted)}
+#status.err{color:var(--err)}
+.usage{color:var(--muted);font-size:13px;margin-top:8px;max-width:75ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px}
+.bar .grow{flex:1}
+.count{color:var(--muted)}
+.wrap{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;max-height:72vh}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:14px}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);background:var(--panel)}
+th{position:sticky;top:0;z-index:2;background:var(--soft);font-weight:700;cursor:pointer;white-space:nowrap;user-select:none}
+th.on::after{content:" \25B4"}th.on.desc::after{content:" \25BE"}
+td:first-child,th:first-child{position:sticky;left:0;z-index:1;min-width:280px;max-width:340px;border-right:1px solid var(--line)}
+th:first-child{z-index:3}
+tr:hover td{background:var(--soft)}
+td.w{min-width:200px;max-width:280px}
+td.n{white-space:nowrap}
+td a{color:var(--accent);font-weight:700;text-underline-offset:2px}
+.sub{color:var(--muted);font-size:13px}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;background:var(--soft);margin-top:4px}
+.soon{background:var(--warn-bg);color:var(--warn);padding:1px 6px;border-radius:3px;font-weight:700}
+tr.closed td{color:var(--bad)}tr.closed td a{color:var(--bad)}
+.empty{padding:40px 20px;color:var(--muted);text-align:center}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);max-width:560px;width:calc(100% - 24px);padding:22px;max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(10,15,20,.5)}
+dialog label{display:block;margin:14px 0 4px;font-weight:700}
+dialog input,dialog select{width:100%}
+dialog .hint{color:var(--muted);font-size:13px;margin:4px 0 0}
+dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+ol.steps{margin:16px 0 0;padding-left:22px}
+ol.steps li{margin:0 0 18px;padding-left:4px}
+ol.steps li button{margin:6px 0}
+#uMsg{min-height:20px;color:var(--err);font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>REU Finder</h1>
+    <p>Type a major. The site finds Research Experiences for Undergraduates with Cohere, builds a table, and remembers every posting it has found.</p>
+    <div class="usage" id="usage"></div>
+  </div>
+  <div class="hbtns">
+    <button id="unl" class="primary">Get unlimited searches</button>
+    <button id="openSettings">Settings</button>
+  </div>
+</header>
+
+<form class="search" id="form">
+  <input type="text" id="major" placeholder="Your major, e.g. Computer Science" aria-label="Major" required>
+  <button class="primary" id="go">Find REUs (fast)</button>
+  <button type="button" id="dig" title="Keeps running more searches until the goal is reached">Keep digging</button>
+  <button type="button" id="stop" hidden>Stop</button>
+  <label>Goal <input type="number" id="target" value="30" min="5" max="300" style="width:72px"> postings</label>
+</form>
+<div id="status" role="status"></div>
+
+<div class="bar">
+  <input type="search" id="q" placeholder="Filter the table" aria-label="Filter table">
+  <select id="majorFilter" aria-label="Filter by major"></select>
+  <label class="count"><input type="checkbox" id="showClosed" checked> Show closed</label>
+  <span class="grow count" id="count"></span>
+  <button id="csv">Export CSV</button>
+  <button id="json">Export backup</button>
+  <button id="import">Import backup</button>
+  <button id="sync">Sync with Google Sheet</button>
+  <input type="file" id="file" accept=".json" hidden>
+</div>
+
+<div class="wrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+
+<dialog id="unlimited">
+  <h2 style="margin:0;font:600 20px Literata,Georgia,serif">Get unlimited searches</h2>
+  <p class="hint" id="uIntro" style="margin-top:10px">The free plan is shared by everyone, so each person gets a small daily and monthly allowance. Cohere and Tavily both have free plans with no credit card. Make your own keys, paste them here, and your searches stop counting against the shared plan. Your keys stay in this browser and go straight to Cohere and Tavily.</p>
+  <button type="button" id="openBoth" style="margin-top:14px">Open both sign-up pages</button>
+  <span class="hint">If your browser blocks one, use the buttons in the steps below.</span>
+  <ol class="steps">
+    <li><b>Cohere.</b> Sign up (Google or email), then open <i>API keys</i>. Use the trial key that is already there, or press <i>New trial key</i>. Click the copy icon next to it.<br>
+      <button type="button" data-open="https://dashboard.cohere.com/api-keys">Open Cohere</button>
+      <input id="uCohere" type="password" autocomplete="off" placeholder="Paste your Cohere key here"></li>
+    <li><b>Tavily.</b> Sign up (Google, GitHub or email). Your API key is on the home screen after you sign in and starts with <code>tvly-</code>. Click the copy icon.<br>
+      <button type="button" data-open="https://app.tavily.com/home">Open Tavily</button>
+      <input id="uTavily" type="password" autocomplete="off" placeholder="tvly-..."></li>
+    <li><b>Save.</b> Press the button below. The page switches to unlimited mode right away, and you can change the keys later in Settings.</li>
+  </ol>
+  <div id="uMsg" role="alert"></div>
+  <div class="row"><button type="button" id="uClose">Not now</button><button type="button" class="primary" id="uSave">Save keys and go unlimited</button></div>
+</dialog>
+
+<dialog id="settings">
+  <h2 style="margin:0;font:600 20px Literata,Georgia,serif">Settings</h2>
+  <p class="hint" style="margin-top:12px">Keys are saved only in this browser (localStorage). They are never part of the page's code. Leave both keys empty to use the shared free plan.</p>
+
+  <label for="cohereKey">Cohere API key</label>
+  <input id="cohereKey" type="password" autocomplete="off" placeholder="Paste your Cohere key">
+
+  <label for="tavilyKey">Tavily API key</label>
+  <input id="tavilyKey" type="password" autocomplete="off" placeholder="tvly-...">
+  <p class="hint">With a Tavily key, each pass runs a real web search and Cohere turns the pages into table rows. Without it, Cohere answers from memory, and links and deadlines may be wrong or out of date.</p>
+
+  <label for="model">Cohere model (your own key only)</label>
+  <input id="model" type="text" placeholder="command-a-plus-05-2026">
+  <p class="hint">Change this if Cohere retires the default.</p>
+
+  <label for="sheet">Google Sheet web app URL (optional)</label>
+  <input id="sheet" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+  <p class="hint">Lets saved postings live in a Google Sheet and follow you across devices.</p>
+
+  <div class="row"><button id="wipe">Clear saved postings</button><button class="primary" id="saveSettings">Save</button></div>
+</dialog>
+
+<script>
+/* The free plan is on when this page is served by the Cloudflare Worker from the README (same address, /api).
+   Hosting the page somewhere else (GitHub Pages)? Put the Worker's full address plus /api here.
+   If nothing answers, the page quietly runs in bring-your-own-keys mode. */
+const FREE_BASE = '/api';
+let FREE_ON = false;
+
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { setStatus('Browser storage is full or blocked: ' + e.message, true) } }
+};
+let db = LS.get('reu.db', []);
+let done = LS.get('reu.done', {});
+let sort = { key: 'deadline', dir: 1 };
+let quota = null, stats = null;
+const today = new Date(); today.setHours(0, 0, 0, 0);
+
+const COLS = [
+  ['title', 'Program'], ['posted', 'Date posted'], ['deadline', 'Due date'], ['program_dates', 'Program dates'],
+  ['stipend', 'Stipend and support'], ['letters', 'Letters needed'], ['eligibility', 'Eligibility'],
+  ['citizenship', 'Citizenship'], ['materials', 'Application materials'], ['notes', 'Notes'], ['found', 'Found on']
+];
+
+/* label: shown in status and given to the model. q: web search query ({m} = major, {y} = year). */
+const ANGLES = [
+  { label: 'NSF-funded REU sites with open or upcoming applications', q: '{m} NSF REU site summer {y} application deadline' },
+  { label: 'REU programs hosted by US universities for the next summer', q: '{m} REU undergraduate research summer {y} university apply' },
+  { label: 'Paid summer research programs funded by NIH, DOE, NASA, NIST, NOAA, or national labs', q: '{m} summer undergraduate research internship {y} national lab NASA NIH DOE stipend' },
+  { label: 'REU listings on aggregator sites and department pages that mention application deadlines', q: '{m} REU listings {y} deadlines department page' },
+  { label: 'Programs for first-generation, community college, or underrepresented students', q: '{m} REU {y} first-generation community college underrepresented students summer research' },
+  { label: 'Interdisciplinary or international undergraduate summer research programs', q: '{m} interdisciplinary international undergraduate summer research program {y}' }
+];
+
+const EXTRA = [
+  { label: 'REU programs open right now (rolling or late deadlines)', q: '{m} REU {y} applications open now rolling deadline' },
+  { label: 'Programs in the Northeast', q: '{m} REU {y} summer research undergraduate New England New York Pennsylvania' },
+  { label: 'Programs in the Midwest', q: '{m} REU {y} summer research undergraduate Illinois Michigan Ohio Minnesota Wisconsin' },
+  { label: 'Programs in the South', q: '{m} REU {y} summer research undergraduate Texas Georgia Florida North Carolina Virginia' },
+  { label: 'Programs in the West', q: '{m} REU {y} summer research undergraduate California Colorado Washington Arizona' },
+  { label: 'Remote or hybrid undergraduate research programs', q: '{m} virtual remote REU {y} undergraduate research' },
+  { label: 'Summer research fellowships (SURF) at universities', q: '{m} SURF summer undergraduate research fellowship {y}' },
+  { label: 'Programs at minority-serving institutions and HBCUs', q: '{m} REU {y} HBCU Hispanic-serving minority-serving institution summer research' },
+  { label: 'Industry and government lab internships with research focus', q: '{m} undergraduate research internship {y} Argonne Oak Ridge Sandia Los Alamos NIST' },
+  { label: 'Lists and directories of REU sites', q: '{m} list of REU sites {y} directory' }
+];
+const ALL = [...ANGLES, ...EXTRA];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let stopFlag = false;
+
+const norm = s => (s || '').toLowerCase().trim();
+const idOf = r => r.url && /^https?:/.test(r.url)
+  ? r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase()
+  : norm(r.title + r.institution).replace(/\W+/g, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const blank = v => !v || /^(unknown|n\/a|none|-)$/i.test(String(v).trim());
+const toDate = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T00:00:00') : null;
+
+function setStatus(t, err) { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; }
+const DEFAULT_MODEL = 'command-a-plus-05-2026';
+const cfg = () => ({
+  cohere: localStorage.getItem('reu.cohere') || '',
+  tavily: localStorage.getItem('reu.tavily') || '',
+  model: localStorage.getItem('reu.model') || DEFAULT_MODEL,
+  sheet: localStorage.getItem('reu.sheet') || ''
+});
+const freeMode = () => !cfg().cohere && FREE_ON;
+
+function showUsage() {
+  const c = cfg(); let t;
+  $('#unl').textContent = c.cohere ? 'Change my keys' : FREE_ON ? 'Get unlimited searches' : 'Add your API keys';
+  if (c.cohere) t = c.tavily ? 'Unlimited mode: using your own Cohere and Tavily keys with live web search.' : 'Using your own Cohere key without Tavily, so results come from memory and may be outdated. Add a Tavily key in Settings for live search.';
+  else if (!FREE_ON) t = 'To start, add your own free Cohere and Tavily keys. It takes about two minutes and needs no credit card.';
+  else {
+    t = quota ? `Free plan: ${quota.dayLeft} of ${quota.dayMax} passes left today, ${quota.monthLeft} of ${quota.monthMax} this month. A full search uses 6 passes.` : 'Free plan: a full search uses 6 passes, with a small daily and monthly allowance per person.';
+    if (stats) t += ` Used ${stats.runs.toLocaleString()} times by ${stats.users.toLocaleString()} people.`;
+  }
+  $('#usage').textContent = t;
+}
+async function loadUsage() {
+  if (!freeMode()) return;
+  try { const d = await (await fetch(FREE_BASE + '/stats')).json(); stats = d.stats; quota = d.quota; showUsage(); } catch {}
+}
+
+/* ---- storing postings ---- */
+function merge(list, major) {
+  const added = [];
+  const map = new Map(db.map(r => [r.id, r]));
+  for (const raw of list) {
+    if (!raw || blank(raw.title)) continue;
+    const r = { ...raw, id: idOf(raw) };
+    if (!r.id) continue;
+    const have = map.get(r.id);
+    if (have) {
+      for (const k of Object.keys(r)) if (blank(have[k]) && !blank(r[k])) have[k] = r[k];
+      if (!have.majors.includes(norm(major))) have.majors.push(norm(major));
+    } else {
+      r.majors = [norm(major)];
+      r.found = new Date().toISOString().slice(0, 10);
+      map.set(r.id, r); db.push(r); added.push(r);
+    }
+  }
+  LS.set('reu.db', db);
+  return added;
+}
+
+/* ---- web search (Tavily, own key) ---- */
+async function webSearch(query) {
+  let res;
+  try {
+    res = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg().tavily },
+      body: JSON.stringify({ query, max_results: 10, search_depth: 'basic' })
+    });
+  } catch { throw new Error('Could not reach Tavily. Check your connection and ad blockers.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Tavily: ' + (data.detail?.error || data.error || res.status + ' ' + res.statusText));
+  return (data.results || []).map((r, i) => ({
+    id: String(i),
+    data: { title: String(r.title || ''), url: String(r.url || ''), text: String(r.content || '').slice(0, 1500) }
+  }));
+}
+
+/* ---- Cohere (own key) ---- */
+function parseList(t) {
+  const a = (t || '').indexOf('['), b = (t || '').lastIndexOf(']');
+  if (a < 0 || b < a) return [];
+  try { return JSON.parse(t.slice(a, b + 1)) } catch { return []; }
+}
+async function ask(prompt, documents) {
+  const c = cfg();
+  const body = { model: c.model, messages: [{ role: 'user', content: prompt }], temperature: 0.1 };
+  if (documents && documents.length) body.documents = documents;
+  let res;
+  try {
+    res = await fetch('https://api.cohere.com/v2/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.cohere },
+      body: JSON.stringify(body)
+    });
+  } catch { throw new Error('Could not reach Cohere. Check your connection and ad blockers.'); }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error('Cohere rejected the API key. Check it in Settings.');
+  if (res.status === 429) throw new Error('Cohere rate limit reached (free keys allow about 20 calls a minute and 1,000 a month). Wait a bit and try again.');
+  if (!res.ok) throw new Error('Cohere: ' + (data.message || res.status + ' ' + res.statusText));
+  return parseList((data.message?.content || []).map(x => x.text || '').join(''));
+}
+
+const SCHEMA = `Reply with ONLY a JSON array and no other text. Each item has these string keys:
+title, institution, location, url (direct link to the program page), posted (date the posting went up, YYYY-MM-DD), deadline (YYYY-MM-DD, or "Rolling"), program_dates (for example "2027-06-01 to 2027-08-07"), stipend (amount and housing or travel support), letters (number of recommendation letters required), eligibility (year in school, GPA, majors), citizenship (US citizen or permanent resident only, or open), materials (transcript, essay, resume, and so on), notes (one useful detail).
+Never guess. Write "Unknown" for anything you cannot confirm. Include only real programs with a real URL.`;
+
+function buildPrompt(major, angle, known, grounded) {
+  const d = today.toISOString().slice(0, 10);
+  const skip = known.length ? 'Already saved, do not repeat these:\n' + known.join('\n') + '\n' : '';
+  if (grounded) return `Today is ${d}. The attached documents are web search results about Research Experiences for Undergraduates (REU) and similar funded undergraduate research programs for students majoring in "${major}".
+Focus for this pass: ${angle}.
+Extract every distinct program from the documents that accepts this major. Use only facts stated in the documents, and use each program's own page URL from the documents. Skip programs whose deadline is clearly in the past.
+${skip}
+${SCHEMA}
+If the documents contain no real programs, reply with [].`;
+  return `Today is ${d}. List Research Experiences for Undergraduates (REU) and similar funded undergraduate research programs that accept students majoring in "${major}", from your own knowledge.
+Focus for this pass: ${angle}.
+${skip}
+${SCHEMA}`;
+}
+
+/* ---- free plan (shared Worker) ---- */
+const knownFor = mk => db.filter(r => r.majors.includes(mk)).slice(-40).map(r => r.title + ' | ' + r.url);
+const queryFor = (major, i) => ALL[i].q.replace('{m}', major).replace('{y}', today.getFullYear() + 1);
+async function freeBatch(major, idxs, mk, newRun) {
+  const items = idxs.map(i => ({ query: queryFor(major, i), prompt: buildPrompt(major, ALL[i].label, knownFor(mk), true) }));
+  let res;
+  try { res = await fetch(FREE_BASE + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, newRun, major }) }); }
+  catch { throw new Error('Could not reach the free search service.'); }
+  const data = await res.json().catch(() => ({}));
+  if (data.quota) { quota = data.quota; showUsage(); }
+  if (!res.ok) { const e = new Error(data.error || 'The free search service failed.'); e.limit = res.status === 429; e.retry = !!data.retry; throw e; }
+  return data.results || [];
+}
+
+/* ---- link checking ---- */
+/* A no-cors request fails on dead domains and bad certificates. It cannot see 404 pages, so with live search
+   we also require the URL to be a page the search actually returned. */
+function reachable(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+  return fetch(url, { mode: 'no-cors', signal: c.signal }).then(() => true, () => false).finally(() => clearTimeout(t));
+}
+async function vet(list, docs) {
+  const seen = docs.map(d => idOf({ url: d.data.url }));
+  const ok = await Promise.all(list.map(async r => {
+    if (!r || blank(r.title) || !/^https?:\/\//.test(r.url || '')) return null;
+    const d = toDate(r.deadline); if (d && d < today) return null;
+    const id = idOf(r);
+    if (docs.length && !seen.some(x => x === id || x.startsWith(id + '/') || id.startsWith(x + '/'))) return null;
+    return (await reachable(r.url)) ? r : null;
+  }));
+  return ok.filter(Boolean);
+}
+
+/* ---- one search pass (pre = result already fetched from the free plan) ---- */
+async function runPass(major, i, mk, pre) {
+  const c = cfg(), A = ALL[i];
+  let docs = [], found;
+  if (pre) {
+    if (pre.error) throw new Error(pre.error);
+    docs = pre.docs || []; found = parseList(pre.text);
+  } else {
+    if (c.tavily) docs = await webSearch(queryFor(major, i));
+    found = await ask(buildPrompt(major, A.label, knownFor(mk), !!c.tavily), docs);
+  }
+  const added = merge(await vet(found, docs), major);
+  (done[mk] = done[mk] || []).includes(i) || done[mk].push(i);
+  LS.set('reu.done', done);
+  if (added.length) pushSheet(added);
+  renderFilter(mk); render();
+  return added.length;
+}
+function busy(on) { $('#go').disabled = on; $('#dig').disabled = on; $('#stop').hidden = !on || !stopFlag && on === 'fast'; }
+function start() {
+  const major = $('#major').value.trim();
+  if (!major) { $('#major').focus(); return null; }
+  if (!cfg().cohere && !FREE_ON) { setStatus('Add your free API keys to start.', true); openUnlimited(); return null; }
+  const mk = norm(major);
+  $('#majorFilter').value = mk; renderFilter(mk); render();
+  return { major, mk };
+}
+const countFor = mk => db.filter(r => r.majors.includes(mk)).length;
+const limitHint = ' Press Get unlimited searches to use your own keys.';
+
+/* ---- fast search: every pass at once ---- */
+async function search(e) {
+  e.preventDefault();
+  const s = start(); if (!s) return;
+  const { major, mk } = s;
+  busy('fast');
+  let total = 0, finished = 0, errs = [], limited = false, note = '';
+  const idxs = ANGLES.map((a, i) => i);
+  setStatus(`Running ${idxs.length} searches at once.`);
+  const tick = () => { finished++; setStatus(`${finished} of ${idxs.length} searches done. ${total} new postings saved.`); };
+  if (freeMode()) {
+    try {
+      const results = await freeBatch(major, idxs, mk, true);
+      if (results.length < idxs.length) note = ` Your free allowance covered ${results.length} of ${idxs.length} searches.` + limitHint;
+      await Promise.all(results.map(async (r, k) => {
+        try { total += await runPass(major, idxs[k], mk, r); } catch (err) { errs.push(err.message); }
+        tick();
+      }));
+    } catch (err) { errs.push(err.message); limited = err.limit; }
+  } else {
+    await Promise.all(idxs.map(async i => {
+      try { total += await runPass(major, i, mk); } catch (err) { errs.push(err.message); }
+      tick();
+    }));
+  }
+  const c = cfg();
+  setStatus(`Done. ${total} new postings saved, ${countFor(mk)} total for ${major}.` + note + (errs.length ? ' Some searches failed: ' + errs[0] : '') + (limited ? limitHint : '') + (c.cohere && !c.tavily ? ' Links came from Cohere\u2019s memory, so confirm each one.' : '') + (!errs.length && countFor(mk) < +$('#target').value ? ' Press Keep digging to look for more.' : ''), errs.length && !total);
+  busy(false);
+}
+
+/* ---- slow search: keep going until the goal is reached ---- */
+async function dig() {
+  const s = start(); if (!s) return;
+  const { major, mk } = s;
+  const target = +$('#target').value || 30;
+  const queue = ALL.map((a, i) => i).filter(i => !(done[mk] || []).includes(i));
+  if (!queue.length) { setStatus('Every search angle has already been used for this major. Try rewording the major, such as "Computer Science" and "Software Engineering".'); return; }
+  stopFlag = true; busy('dig');
+  let total = 0, k = 0;
+  while (k < queue.length && stopFlag && countFor(mk) < target) {
+    setStatus(`Digging (${k + 1} of ${queue.length}): ${ALL[queue[k]].label}. ${countFor(mk)} of ${target} saved.`);
+    try {
+      const pre = freeMode() ? (await freeBatch(major, [queue[k]], mk, k === 0))[0] : undefined;
+      total += await runPass(major, queue[k], mk, pre); k++;
+    } catch (err) {
+      if (err.retry || /rate limit/i.test(err.message)) { setStatus('Rate limit reached. Waiting 60 seconds, then continuing.'); await sleep(60000); continue; }
+      setStatus('Digging stopped: ' + err.message + (err.limit ? limitHint : ''), true); stopFlag = false; busy(false); return;
+    }
+    await sleep(2500);
+  }
+  const hit = countFor(mk) >= target;
+  setStatus(!stopFlag ? `Stopped. ${total} new postings saved, ${countFor(mk)} total for ${major}.`
+    : hit ? `Goal reached. ${total} new postings saved, ${countFor(mk)} total for ${major}.`
+    : `Ran out of search angles. ${total} new postings saved, ${countFor(mk)} total for ${major}.`);
+  stopFlag = false; busy(false);
+}
+
+/* ---- Google Sheet sync ---- */
+async function pushSheet(rows) {
+  const u = cfg().sheet; if (!u) return;
+  try { await fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ rows: rows.map(r => ({ id: r.id, json: JSON.stringify(r) })) }) }); } catch {}
+}
+async function syncSheet() {
+  const u = cfg().sheet;
+  if (!u) { openSettings(); setStatus('Add the Google Sheet web app URL in Settings first.', true); return; }
+  setStatus('Syncing with your Google Sheet.');
+  try {
+    const remote = await (await fetch(u)).json();
+    const before = db.length;
+    for (const r of remote) { const o = { ...r }; merge([o], (r.majors || [''])[0]); const h = db.find(x => x.id === idOf(r)); if (h) (r.majors || []).forEach(m => h.majors.includes(m) || h.majors.push(m)); }
+    LS.set('reu.db', db);
+    const have = new Set(remote.map(r => r.id || idOf(r)));
+    const missing = db.filter(r => !have.has(r.id));
+    if (missing.length) await pushSheet(missing);
+    setStatus(`Sync done. Pulled ${db.length - before} new, sent ${missing.length}.`);
+    renderFilter($('#majorFilter').value); render();
+  } catch (err) { setStatus('Sync failed: ' + err.message + '. Make sure the web app is deployed with access set to Anyone.', true); }
+}
+
+/* ---- table ---- */
+function renderFilter(sel) {
+  const ms = [...new Set(db.flatMap(r => r.majors))].sort();
+  $('#majorFilter').innerHTML = '<option value="">All majors</option>' + ms.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  $('#majorFilter').value = ms.includes(sel) ? sel : '';
+}
+function cell(r, k) {
+  const v = r[k];
+  if (k === 'title') {
+    const link = /^https?:\/\//.test(r.url || '') ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title);
+    return `${link}<div class="sub">${esc([r.institution, r.location].filter(x => !blank(x)).join(', '))}</div>` + r.majors.map(m => `<span class="tag">${esc(m)}</span> `).join('');
+  }
+  if (k === 'deadline') {
+    const d = toDate(v);
+    if (d) { const left = Math.round((d - today) / 864e5); return esc(v) + (left < 0 ? '<div class="sub">Closed</div>' : left <= 21 ? `<div><span class="soon">${left} days left</span></div>` : ''); }
+  }
+  return blank(v) ? '<span class="sub">Unknown</span>' : esc(v);
+}
+function rows() {
+  const q = norm($('#q').value), m = $('#majorFilter').value, sc = $('#showClosed').checked;
+  let out = db.filter(r => (!m || r.majors.includes(m)) && (!q || norm(JSON.stringify(r)).includes(q)) && (sc || !(toDate(r.deadline) && toDate(r.deadline) < today)));
+  const k = sort.key;
+  return out.sort((a, b) => {
+    const x = a[k], y = b[k], bx = blank(x), by = blank(y);
+    if (bx || by) return bx - by;
+    return String(x).localeCompare(String(y), undefined, { numeric: true }) * sort.dir;
+  });
+}
+function render() {
+  $('#tbl thead').innerHTML = '<tr>' + COLS.map(([k, t]) => `<th data-k="${k}" class="${sort.key === k ? 'on' + (sort.dir < 0 ? ' desc' : '') : ''}">${t}</th>`).join('') + '</tr>';
+  const rs = rows();
+  $('#tbl tbody').innerHTML = rs.length ? rs.map(r => {
+    const d = toDate(r.deadline), closed = d && d < today;
+    return `<tr class="${closed ? 'closed' : ''}">` + COLS.map(([k]) => `<td class="${['notes', 'eligibility', 'materials', 'stipend'].includes(k) ? 'w' : k === 'title' ? '' : 'n'}">${cell(r, k)}</td>`).join('') + '</tr>';
+  }).join('') : `<tr><td colspan="${COLS.length}" class="empty">${db.length ? 'Nothing matches these filters.' : 'No postings saved yet. Enter a major above and press Find REUs.'}</td></tr>`;
+  $('#count').textContent = `${rs.length} shown, ${db.length} saved`;
+}
+
+/* ---- export / import ---- */
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function csv() {
+  const keys = ['title', 'institution', 'location', 'url', ...COLS.map(c => c[0]).filter(k => k !== 'title'), 'majors'];
+  const q = v => '"' + String(Array.isArray(v) ? v.join('; ') : v ?? '').replace(/"/g, '""') + '"';
+  download('reu-postings.csv', [keys.join(','), ...rows().map(r => keys.map(k => q(r[k])).join(','))].join('\n'), 'text/csv');
+}
+
+/* ---- dialogs ---- */
+function openSettings() {
+  const c = cfg();
+  $('#cohereKey').value = c.cohere; $('#tavilyKey').value = c.tavily;
+  $('#model').value = localStorage.getItem('reu.model') || ''; $('#sheet').value = c.sheet;
+  $('#settings').showModal();
+}
+function openUnlimited() {
+  const c = cfg();
+  $('#uIntro').textContent = FREE_ON ? $('#uIntro').textContent : 'Cohere and Tavily both have free plans with no credit card. Make your own keys, paste them below, and you can search as much as their free plans allow. Your keys are saved only in this browser and go straight to Cohere and Tavily.';
+  $('#uCohere').value = c.cohere; $('#uTavily').value = c.tavily; $('#uMsg').textContent = '';
+  $('#unlimited').showModal();
+}
+const openTab = u => window.open(u, '_blank', 'noopener');
+
+/* ---- wiring ---- */
+$('#form').addEventListener('submit', search);
+$('#dig').onclick = dig;
+$('#stop').onclick = () => { stopFlag = false; setStatus('Stopping after the current search.'); };
+$('#tbl').addEventListener('click', e => { const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k; sort = { key: k, dir: sort.key === k ? -sort.dir : 1 }; render(); });
+['#q', '#majorFilter', '#showClosed'].forEach(s => $(s).addEventListener('input', render));
+$('#csv').onclick = csv;
+$('#json').onclick = () => download('reu-backup.json', JSON.stringify({ db, done }), 'application/json');
+$('#import').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    const list = Array.isArray(d) ? d : d.db;
+    const n = merge(list.map(r => ({ ...r })), (list[0]?.majors || [''])[0]).length;
+    list.forEach(r => { const h = db.find(x => x.id === idOf(r)); if (h) (r.majors || []).forEach(m => h.majors.includes(m) || h.majors.push(m)); });
+    if (d.done) { for (const k in d.done) done[k] = [...new Set([...(done[k] || []), ...d.done[k]])]; LS.set('reu.done', done); }
+    LS.set('reu.db', db); renderFilter(''); render(); setStatus(`Imported ${n} new postings.`);
+  } catch { setStatus('That file is not a valid backup.', true); }
+  e.target.value = '';
+};
+$('#sync').onclick = syncSheet;
+$('#openSettings').onclick = openSettings;
+$('#unl').onclick = openUnlimited;
+$('#uClose').onclick = () => $('#unlimited').close();
+$('#openBoth').onclick = () => { openTab('https://dashboard.cohere.com/api-keys'); openTab('https://app.tavily.com/home'); };
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openTab(b.dataset.open));
+$('#uSave').onclick = () => {
+  const co = $('#uCohere').value.trim(), tv = $('#uTavily').value.trim(), m = $('#uMsg');
+  if (co.length < 30 || /\s/.test(co)) { m.textContent = 'The Cohere key looks too short. Copy the whole key from the Cohere API keys page.'; return; }
+  if (!tv.startsWith('tvly-')) { m.textContent = 'Tavily keys start with tvly-. Copy the key from your Tavily home screen.'; return; }
+  localStorage.setItem('reu.cohere', co); localStorage.setItem('reu.tavily', tv);
+  $('#unlimited').close(); showUsage(); setStatus('Unlimited mode is on. Searches now use your own keys.');
+};
+$('#saveSettings').onclick = e => {
+  e.preventDefault();
+  const set = (k, v) => v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
+  set('reu.cohere', $('#cohereKey').value.trim());
+  set('reu.tavily', $('#tavilyKey').value.trim());
+  set('reu.model', $('#model').value.trim());
+  set('reu.sheet', $('#sheet').value.trim());
+  $('#settings').close(); showUsage(); loadUsage();
+};
+$('#wipe').onclick = e => { e.preventDefault(); if (confirm('Delete every saved posting from this browser? Export a backup first if you want to keep them.')) { db = []; done = {}; LS.set('reu.db', db); LS.set('reu.done', done); renderFilter(''); render(); $('#settings').close(); } };
+
+renderFilter(''); render();
+(async () => {
+  try { const d = await (await fetch(FREE_BASE + '/stats')).json(); if (d && d.quota) { FREE_ON = true; stats = d.stats; quota = d.quota; } } catch {}
+  showUsage();
+  if (!FREE_ON && !cfg().cohere) openUnlimited();
+})();
+if (cfg().sheet) syncSheet();
+</script>
+</body>
+</html>

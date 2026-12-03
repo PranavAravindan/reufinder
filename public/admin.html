@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>REU Finder admin</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#18222c;--muted:#5b6874;--line:#d3dae1;--accent:#0e6a5a;--accent-ink:#fff;--soft:#e1f0ec;--err:#a4262c;--warn:#9a5b00}
+@media (prefers-color-scheme:dark){:root{--bg:#12181d;--panel:#1a2229;--ink:#e6ebef;--muted:#9aa7b3;--line:#2c3740;--accent:#5fc2ab;--accent-ink:#0b1a16;--soft:#1d3a34;--err:#ff8f94;--warn:#f0b955}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 clamp(12px,3vw,32px) 48px}
+h1{font:600 26px/1.2 Georgia,serif;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:26px 0 16px}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+input{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+.login{max-width:380px;margin:12vh auto 0;display:flex;flex-direction:column;gap:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.card b{display:block;font-size:26px;line-height:1.2}
+.card span{color:var(--muted);font-size:13px}
+.bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.hot i{background:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:var(--soft)}
+td.r,th.r{text-align:right}
+.err{color:var(--err);min-height:20px}
+.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.scroll{overflow:auto;max-height:420px}
+svg text{fill:var(--muted);font-size:10px}
+svg rect{fill:var(--accent)}
+</style>
+</head>
+<body>
+<div id="login" class="box login">
+  <h1>Admin</h1>
+  <p class="muted" style="margin:0">Enter the ADMIN_KEY you set in Cloudflare.</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="primary" id="go">Open dashboard</button>
+  <div class="err" id="err" role="alert"></div>
+</div>
+
+<div id="app" hidden>
+  <header><h1>REU Finder usage</h1><div><button id="refresh">Refresh</button> <button id="csv">Export CSV</button> <button id="out">Log out</button></div></header>
+  <div class="cards" id="cards"></div>
+  <div class="box"><b>Free-plan budget this month</b><div class="bar" id="mbar"><i></i></div><div class="muted" id="mtxt"></div></div>
+  <div class="box"><b>Passes per day, last 30 days</b><div id="chart"></div></div>
+  <div class="grid">
+    <div class="box"><b>Daily detail</b><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Searches</th><th class="r">Passes</th><th class="r">People</th><th class="r">Limit hits</th><th class="r">Errors</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+    <div class="box"><b>Top majors searched (30 days)</b><div class="scroll"><table><tbody id="majors"></tbody></table></div></div>
+  </div>
+  <p class="muted">Counts cover the free plan only. Visitors who add their own keys never pass through your Worker, so they are not counted. A search is one press of Find REUs or the first pass of Keep digging; a pass is one Tavily search plus one Cohere call. People are unique IP addresses, stored as short hashes.</p>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const n = v => (v || 0).toLocaleString();
+let data = null;
+async function load(pw) {
+  const r = await fetch('/api/admin', { headers: { Authorization: 'Bearer ' + pw } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Could not load (' + r.status + ')');
+  return d;
+}
+function show(d) {
+  data = d;
+  $('#login').hidden = true; $('#app').hidden = false;
+  const days = d.days, today = days[days.length - 1], sum = k => days.reduce((a, x) => a + x[k], 0);
+  const cards = [
+    [n(d.totals.runs), 'Searches, all time'], [n(d.totals.passes), 'Passes, all time'], [n(d.totals.users), 'People, all time'],
+    [n(today.runs), 'Searches today'], [n(today.people), 'People today'], [n(sum('runs')), 'Searches, last 30 days'],
+    [n(sum('limited')), 'Limit hits, last 30 days'], [n(sum('errors')), 'Failed passes, last 30 days']
+  ];
+  $('#cards').innerHTML = cards.map(c => `<div class="card"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('');
+  const pct = Math.min(100, Math.round(d.month.used / d.month.max * 100));
+  $('#mbar').className = 'bar' + (pct >= 80 ? ' hot' : ''); $('#mbar i').style.width = pct + '%';
+  $('#mtxt').textContent = `${n(d.month.used)} of ${n(d.month.max)} passes used (${pct}%). Each person gets ${d.month.perIpMonth} a month and ${d.month.perIpDay} a day.`;
+  const max = Math.max(1, ...days.map(x => x.passes)), w = 900, h = 150, bw = w / days.length;
+  $('#chart').innerHTML = `<svg viewBox="0 0 ${w} ${h + 18}" width="100%" role="img" aria-label="Passes per day">` + days.map((x, i) => {
+    const bh = Math.round(x.passes / max * h);
+    return `<rect x="${i * bw + 2}" y="${h - bh}" width="${bw - 4}" height="${bh}"><title>${x.day}: ${x.passes} passes</title></rect>` + (i % 5 === 0 ? `<text x="${i * bw}" y="${h + 13}">${x.day.slice(5)}</text>` : '');
+  }).join('') + '</svg>';
+  $('#rows').innerHTML = days.slice().reverse().map(x => `<tr><td>${x.day}</td><td class="r">${n(x.runs)}</td><td class="r">${n(x.passes)}</td><td class="r">${n(x.people)}</td><td class="r">${n(x.limited)}</td><td class="r">${n(x.errors)}</td></tr>`).join('');
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('#majors').innerHTML = d.majors.length ? d.majors.map(m => `<tr><td>${esc(m[0])}</td><td class="r">${n(m[1])}</td></tr>`).join('') : '<tr><td class="muted">No searches yet.</td></tr>';
+}
+async function enter(pw) {
+  try { show(await load(pw)); sessionStorage.setItem('reu.admin', pw); $('#err').textContent = ''; }
+  catch (e) { sessionStorage.removeItem('reu.admin'); $('#login').hidden = false; $('#app').hidden = true; $('#err').textContent = e.message; }
+}
+$('#go').onclick = () => enter($('#pw').value);
+$('#pw').onkeydown = e => { if (e.key === 'Enter') enter($('#pw').value); };
+$('#refresh').onclick = () => enter(sessionStorage.getItem('reu.admin') || '');
+$('#out').onclick = () => { sessionStorage.removeItem('reu.admin'); location.reload(); };
+$('#csv').onclick = () => {
+  const t = ['day,searches,passes,people,limit_hits,errors', ...data.days.map(x => [x.day, x.runs, x.passes, x.people, x.limited, x.errors].join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'reu-usage.csv'; a.click();
+};
+const saved = sessionStorage.getItem('reu.admin'); if (saved) enter(saved);
+</script>
+</body>
+</html>

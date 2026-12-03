@@ -1,0 +1,13 @@
+name = "reu-finder"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Serves the website from the public folder; the Worker handles /api/*
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# Created automatically on first deploy
+[[kv_namespaces]]
+binding = "KV"
