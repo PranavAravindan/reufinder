@@ -115,7 +115,7 @@ ol.steps{margin:16px 0 0;padding-left:20px}ol.steps li{margin:0 0 16px}ol.steps 
   <input id="tavilyKey" type="password" autocomplete="off" placeholder="tvly-...">
   <p class="hint">With Tavily, each pass runs a real web search. Without it, Groq answers from memory and links may be wrong.</p>
   <label for="model">Groq model (your own key only)</label>
-  <input id="model" type="text" placeholder="llama-3.3-70b-versatile">
+  <input id="model" type="text" placeholder="openai/gpt-oss-120b">
   <label for="sheet">Google Sheet web app URL (optional)</label>
   <input id="sheet" type="url" placeholder="https://script.google.com/macros/s/.../exec">
   <div class="row"><button id="wipe">Clear saved postings</button><button class="primary" id="saveSettings">Save</button></div>
@@ -166,7 +166,7 @@ const blank = v => !v || /^(unknown|n\/a|none|-)$/i.test(String(v).trim());
 const toDate = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T00:00:00') : null;
 function setStatus(t, err) { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; }
 
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const cfg = () => ({ groq: localStorage.getItem('reu.groq') || '', tavily: localStorage.getItem('reu.tavily') || '', model: localStorage.getItem('reu.model') || DEFAULT_MODEL, sheet: localStorage.getItem('reu.sheet') || '' });
 const freeMode = () => !cfg().groq && FREE_ON;
 
@@ -226,7 +226,7 @@ const docsText = ds => ds.map((d, i) => `[${i + 1}] ${d.data.title}\n${d.data.ur
 async function ask(prompt, documents) {
   const c = cfg(), content = documents && documents.length ? 'Search results:\n\n' + docsText(documents) + '\n\n' + prompt : prompt;
   let res;
-  try { res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.groq }, body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 3000 }) }); }
+  try { res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.groq }, body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 4500, ...(/gpt-oss/.test(c.model) ? { reasoning_effort: 'low' } : {}) }) }); }
   catch { throw new Error('Could not reach Groq. Check your connection and ad blockers.'); }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('Groq rejected the API key. Check it in Settings.');
