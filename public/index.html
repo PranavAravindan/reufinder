@@ -92,12 +92,12 @@ ol.steps{margin:16px 0 0;padding-left:20px}ol.steps li{margin:0 0 16px}ol.steps 
 
 <dialog id="unlimited">
   <h2>Get unlimited searches</h2>
-  <p class="hint" id="uIntro">The free plan is shared, so each person gets a daily and monthly allowance. Cohere and Tavily both have free plans with no credit card. Paste your own keys and searches stop counting against the shared plan. Keys stay in this browser.</p>
+  <p class="hint" id="uIntro">The free plan is shared, so each person gets a daily and monthly allowance. Groq and Tavily both have free plans with no credit card. Paste your own keys and searches stop counting against the shared plan. Keys stay in this browser.</p>
   <button type="button" id="openBoth" style="margin-top:12px">Open both sign-up pages</button>
   <ol class="steps">
-    <li><b>Cohere.</b> Sign up, open <i>API keys</i>, and copy the trial key.<br>
-      <button type="button" data-open="https://dashboard.cohere.com/api-keys">Open Cohere</button>
-      <input id="uCohere" type="password" autocomplete="off" placeholder="Cohere key"></li>
+    <li><b>Groq.</b> Sign up (free, no card), open <i>API Keys</i>, create a key, and copy it.<br>
+      <button type="button" data-open="https://console.groq.com/keys">Open Groq</button>
+      <input id="uGroq" type="password" autocomplete="off" placeholder="gsk_..."></li>
     <li><b>Tavily.</b> Sign up and copy the key from your home screen (starts with <code>tvly-</code>).<br>
       <button type="button" data-open="https://app.tavily.com/home">Open Tavily</button>
       <input id="uTavily" type="password" autocomplete="off" placeholder="tvly-..."></li>
@@ -109,13 +109,13 @@ ol.steps{margin:16px 0 0;padding-left:20px}ol.steps li{margin:0 0 16px}ol.steps 
 <dialog id="settings">
   <h2>Settings</h2>
   <p class="hint">Keys are saved only in this browser. Leave both empty to use the shared free plan.</p>
-  <label for="cohereKey">Cohere API key</label>
-  <input id="cohereKey" type="password" autocomplete="off" placeholder="Cohere key">
+  <label for="groqKey">Groq API key</label>
+  <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_...">
   <label for="tavilyKey">Tavily API key</label>
   <input id="tavilyKey" type="password" autocomplete="off" placeholder="tvly-...">
-  <p class="hint">With Tavily, each pass runs a real web search. Without it, Cohere answers from memory and links may be wrong.</p>
-  <label for="model">Cohere model (your own key only)</label>
-  <input id="model" type="text" placeholder="command-a-plus-05-2026">
+  <p class="hint">With Tavily, each pass runs a real web search. Without it, Groq answers from memory and links may be wrong.</p>
+  <label for="model">Groq model (your own key only)</label>
+  <input id="model" type="text" placeholder="llama-3.3-70b-versatile">
   <label for="sheet">Google Sheet web app URL (optional)</label>
   <input id="sheet" type="url" placeholder="https://script.google.com/macros/s/.../exec">
   <div class="row"><button id="wipe">Clear saved postings</button><button class="primary" id="saveSettings">Save</button></div>
@@ -166,15 +166,15 @@ const blank = v => !v || /^(unknown|n\/a|none|-)$/i.test(String(v).trim());
 const toDate = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T00:00:00') : null;
 function setStatus(t, err) { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; }
 
-const DEFAULT_MODEL = 'command-a-plus-05-2026';
-const cfg = () => ({ cohere: localStorage.getItem('reu.cohere') || '', tavily: localStorage.getItem('reu.tavily') || '', model: localStorage.getItem('reu.model') || DEFAULT_MODEL, sheet: localStorage.getItem('reu.sheet') || '' });
-const freeMode = () => !cfg().cohere && FREE_ON;
+const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+const cfg = () => ({ groq: localStorage.getItem('reu.groq') || '', tavily: localStorage.getItem('reu.tavily') || '', model: localStorage.getItem('reu.model') || DEFAULT_MODEL, sheet: localStorage.getItem('reu.sheet') || '' });
+const freeMode = () => !cfg().groq && FREE_ON;
 
 function showUsage() {
   const c = cfg(); let t;
-  $('#unl').textContent = c.cohere ? 'Change my keys' : FREE_ON ? 'Get unlimited searches' : 'Add your API keys';
-  if (c.cohere) t = c.tavily ? 'Using your own Cohere and Tavily keys with live web search.' : 'Using your Cohere key without Tavily, so results come from memory and may be outdated. Add a Tavily key for live search.';
-  else if (!FREE_ON) t = 'Add your own free Cohere and Tavily keys to start. It takes about two minutes and needs no credit card.';
+  $('#unl').textContent = c.groq ? 'Change my keys' : FREE_ON ? 'Get unlimited searches' : 'Add your API keys';
+  if (c.groq) t = c.tavily ? 'Using your own Groq and Tavily keys with live web search.' : 'Using your Groq key without Tavily, so results come from memory and may be outdated. Add a Tavily key for live search.';
+  else if (!FREE_ON) t = 'Add your own free Groq and Tavily keys to start. It takes about two minutes and needs no credit card.';
   else {
     t = quota ? `Free plan: ${quota.dayLeft} of ${quota.dayMax} passes left today, ${quota.monthLeft} of ${quota.monthMax} this month. Searches stop as soon as your goal is reached.` : 'Free plan: each person gets a small daily and monthly allowance.';
     if (stats) t += ` Used ${stats.runs.toLocaleString()} times by ${stats.users.toLocaleString()} people.`;
@@ -213,7 +213,7 @@ async function webSearch(query) {
   return (data.results || []).map((r, i) => ({ id: String(i), data: { title: String(r.title || ''), url: String(r.url || ''), text: String(r.content || '').slice(0, 900) } }));
 }
 
-/* ---- Cohere (own key) ---- */
+/* ---- Groq (own key) ---- */
 function parseList(t) {
   const a = (t || '').indexOf('['), b = (t || '').lastIndexOf(']');
   if (a < 0 || b < a) return [];
@@ -222,17 +222,17 @@ function parseList(t) {
 /* The model answers with short keys (fewer output tokens); expand them here. */
 const KEYS = { t: 'title', i: 'institution', l: 'location', u: 'url', p: 'posted', d: 'deadline', pd: 'program_dates', s: 'stipend', lt: 'letters', e: 'eligibility', c: 'citizenship', m: 'materials', n: 'notes' };
 const expand = o => { const r = {}; for (const k in o || {}) r[KEYS[k] || k] = o[k]; return r; };
+const docsText = ds => ds.map((d, i) => `[${i + 1}] ${d.data.title}\n${d.data.url}\n${d.data.text}`).join('\n\n');
 async function ask(prompt, documents) {
-  const c = cfg(), body = { model: c.model, messages: [{ role: 'user', content: prompt }], temperature: 0, max_tokens: 3500 };
-  if (documents && documents.length) body.documents = documents;
+  const c = cfg(), content = documents && documents.length ? 'Search results:\n\n' + docsText(documents) + '\n\n' + prompt : prompt;
   let res;
-  try { res = await fetch('https://api.cohere.com/v2/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.cohere }, body: JSON.stringify(body) }); }
-  catch { throw new Error('Could not reach Cohere. Check your connection and ad blockers.'); }
+  try { res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.groq }, body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 3000 }) }); }
+  catch { throw new Error('Could not reach Groq. Check your connection and ad blockers.'); }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new Error('Cohere rejected the API key. Check it in Settings.');
-  if (res.status === 429) throw new Error('Cohere rate limit reached. Wait a bit and try again.');
-  if (!res.ok) throw new Error('Cohere: ' + (data.message || res.status));
-  return parseList((data.message?.content || []).map(x => x.text || '').join(''));
+  if (res.status === 401) throw new Error('Groq rejected the API key. Check it in Settings.');
+  if (res.status === 429) throw new Error('Groq rate limit reached. Wait a bit and try again.');
+  if (!res.ok) throw new Error('Groq: ' + (data.error?.message || res.status));
+  return parseList(data.choices?.[0]?.message?.content || '');
 }
 
 const SCHEMA = `Reply with ONLY a JSON array. Item keys (all strings): t title, i institution, l location, u the program's own page URL, p date posted YYYY-MM-DD, d deadline YYYY-MM-DD or "Rolling", pd program dates, s stipend and housing/travel support, lt recommendation letters needed, e eligibility, c citizenship requirement, m application materials, n one useful note. Write "Unknown" for anything not stated. Real programs with real URLs only.`;
@@ -274,7 +274,7 @@ async function vet(list, docs) {
   return ok.filter(Boolean);
 }
 
-/* ---- one pass. Own-key mode drops search results already saved, and skips Cohere when nothing new is left ---- */
+/* ---- one pass. Own-key mode drops search results already saved, and skips Groq when nothing new is left ---- */
 async function runPass(major, i, mk, pre) {
   const c = cfg();
   let docs = [], found;
@@ -301,7 +301,7 @@ const busy = on => { $('#go').disabled = on; $('#stop').hidden = !on; };
 async function find(e) {
   e.preventDefault();
   const major = $('#major').value.trim(); if (!major) return;
-  if (!cfg().cohere && !FREE_ON) { setStatus('Add your free API keys to start.', true); openUnlimited(); return; }
+  if (!cfg().groq && !FREE_ON) { setStatus('Add your free API keys to start.', true); openUnlimited(); return; }
   const mk = norm(major), goal = +$('#goal').value || 30;
   $('#majorFilter').value = mk; renderFilter(mk); render();
   const queue = ALL.map((a, i) => i).filter(i => !(done[mk] || []).includes(i));
@@ -331,7 +331,7 @@ async function find(e) {
   }
   const have = countFor(mk), c = cfg();
   const why = fail && !total ? 'Search failed.' : !stopFlag ? 'Stopped.' : have >= goal ? 'Goal reached.' : dry >= 2 ? 'Stopped early because new searches stopped finding anything.' : 'Done.';
-  setStatus(`${why} ${total} new postings saved, ${have} total for ${major}.` + note + (fail ? ' Problem: ' + fail : '') + (c.cohere && !c.tavily ? ' Links came from Cohere\u2019s memory, so confirm each one.' : '') + (stopFlag && have < goal && !fail && k < queue.length ? ' Press Find REUs again to continue.' : ''), !!fail && !total);
+  setStatus(`${why} ${total} new postings saved, ${have} total for ${major}.` + note + (fail ? ' Problem: ' + fail : '') + (c.groq && !c.tavily ? ' Links came from the AI model\u2019s memory, so confirm each one.' : '') + (stopFlag && have < goal && !fail && k < queue.length ? ' Press Find REUs again to continue.' : ''), !!fail && !total);
   stopFlag = false; busy(false);
 }
 
@@ -399,13 +399,13 @@ function csv() {
 /* ---- dialogs ---- */
 function openSettings() {
   const c = cfg();
-  $('#cohereKey').value = c.cohere; $('#tavilyKey').value = c.tavily; $('#model').value = localStorage.getItem('reu.model') || ''; $('#sheet').value = c.sheet;
+  $('#groqKey').value = c.groq; $('#tavilyKey').value = c.tavily; $('#model').value = localStorage.getItem('reu.model') || ''; $('#sheet').value = c.sheet;
   $('#settings').showModal();
 }
 function openUnlimited() {
   const c = cfg();
-  if (!FREE_ON) $('#uIntro').textContent = 'Cohere and Tavily both have free plans with no credit card. Paste your own keys below and search as much as their free plans allow. Keys stay in this browser.';
-  $('#uCohere').value = c.cohere; $('#uTavily').value = c.tavily; $('#uMsg').textContent = '';
+  if (!FREE_ON) $('#uIntro').textContent = 'Groq and Tavily both have free plans with no credit card. Paste your own keys below and search as much as their free plans allow. Keys stay in this browser.';
+  $('#uGroq').value = c.groq; $('#uTavily').value = c.tavily; $('#uMsg').textContent = '';
   $('#unlimited').showModal();
 }
 const openTab = u => window.open(u, '_blank', 'noopener');
@@ -432,19 +432,19 @@ $('#sync').onclick = syncSheet;
 $('#openSettings').onclick = openSettings;
 $('#unl').onclick = openUnlimited;
 $('#uClose').onclick = () => $('#unlimited').close();
-$('#openBoth').onclick = () => { openTab('https://dashboard.cohere.com/api-keys'); openTab('https://app.tavily.com/home'); };
+$('#openBoth').onclick = () => { openTab('https://console.groq.com/keys'); openTab('https://app.tavily.com/home'); };
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openTab(b.dataset.open));
 $('#uSave').onclick = () => {
-  const co = $('#uCohere').value.trim(), tv = $('#uTavily').value.trim(), m = $('#uMsg');
-  if (co.length < 30 || /\s/.test(co)) { m.textContent = 'The Cohere key looks too short. Copy the whole key from the API keys page.'; return; }
+  const co = $('#uGroq').value.trim(), tv = $('#uTavily').value.trim(), m = $('#uMsg');
+  if (!co.startsWith('gsk_') || /\s/.test(co)) { m.textContent = 'Groq keys start with gsk_. Copy the whole key from the Groq API keys page.'; return; }
   if (!tv.startsWith('tvly-')) { m.textContent = 'Tavily keys start with tvly-. Copy the key from your Tavily home screen.'; return; }
-  localStorage.setItem('reu.cohere', co); localStorage.setItem('reu.tavily', tv);
+  localStorage.setItem('reu.groq', co); localStorage.setItem('reu.tavily', tv);
   $('#unlimited').close(); showUsage(); setStatus('Unlimited mode is on. Searches now use your own keys.');
 };
 $('#saveSettings').onclick = e => {
   e.preventDefault();
   const set = (k, v) => v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
-  set('reu.cohere', $('#cohereKey').value.trim()); set('reu.tavily', $('#tavilyKey').value.trim()); set('reu.model', $('#model').value.trim()); set('reu.sheet', $('#sheet').value.trim());
+  set('reu.groq', $('#groqKey').value.trim()); set('reu.tavily', $('#tavilyKey').value.trim()); set('reu.model', $('#model').value.trim()); set('reu.sheet', $('#sheet').value.trim());
   $('#settings').close(); showUsage(); loadUsage();
 };
 $('#wipe').onclick = e => { e.preventDefault(); if (confirm('Delete every saved posting from this browser? Export a backup first to keep them.')) { db = []; done = {}; LS.set('reu.db', db); LS.set('reu.done', done); renderFilter(''); render(); $('#settings').close(); } };
@@ -453,7 +453,7 @@ renderFilter(''); render();
 (async () => {
   try { const d = await (await fetch(FREE_BASE + '/stats')).json(); if (d && d.quota) { FREE_ON = true; stats = d.stats; quota = d.quota; } } catch {}
   showUsage();
-  if (!FREE_ON && !cfg().cohere) openUnlimited();
+  if (!FREE_ON && !cfg().groq) openUnlimited();
 })();
 if (cfg().sheet) syncSheet();
 </script>
