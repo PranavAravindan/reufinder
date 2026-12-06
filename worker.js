@@ -1,25 +1,11 @@
-// REU Finder free-plan backend (Cloudflare Worker).
-// Also serves the website from /public, so one deploy gives you the site and the API.
-// Holds YOUR Cohere and Tavily keys, limits each IP address, and counts usage.
-// Visitors who bring their own keys never touch this Worker.
-
-/* ---- Budget math (both free plans reset monthly) ----
-   Tavily free:  1,000 credits/month, a basic search = 1 credit
-   Cohere trial: 1,000 calls/month, 20 chat calls/minute
-   One "pass" = 1 Tavily search + 1 Cohere call, so the site can run 1,000 passes a month.
-   Keep 5% in reserve:                 1,000 x 0.95   = 950 passes/month for everyone
-   Split across 50 users:              950 / 50       = 19 passes per person per month
-   A full search runs 6 passes, so each person gets about 3 full searches a month.
-   Daily cap = 6 passes (one full search a day), so nobody burns their month in one sitting.
-   Change USERS to re-split the budget; every limit below recalculates. */
 const FREE_MONTH = 1000, RESERVE = 0.05, USERS = 50, PASSES_PER_SEARCH = 6;
 const CFG = {
   GLOBAL_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE)),
   PER_IP_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE) / USERS),
   PER_IP_DAY: PASSES_PER_SEARCH,
-  GLOBAL_PER_MIN: 18,            // Cohere trial allows 20 chat calls a minute
+  GLOBAL_PER_MIN: 18,            
   MAX_ITEMS: PASSES_PER_SEARCH,
-  MODEL: 'command-a-plus-05-2026' // same default as the page; override with a MODEL variable
+  MODEL: 'command-a-plus-05-2026' 
 };
 
 const DAY = 86400;
@@ -45,7 +31,8 @@ async function quotaFor(kv, ip) {
 async function logDay(kv, day, fn) {
   const k = 'day:' + day; let d = {};
   try { d = JSON.parse(await kv.get(k) || '{}'); } catch {}
-  d.passes = d.passes || 0; d.runs = d.runs || 0; d.limited = d.limited || 0; d.errors = d.errors || 0; d.users = d.users || []; d.majors = d.majors || {};
+  d.passes = d.passes || 0; d.runs = d.runs || 0; d.limited = d.limited || 0; d.errors = d.errors || 0;
+  d.users = d.users || []; d.majors = d.majors || {}; d.newUsers = d.newUsers || 0; d.errTypes = d.errTypes || {};
   fn(d);
   await kv.put(k, JSON.stringify(d), { expirationTtl: 120 * DAY });
 }
@@ -57,20 +44,20 @@ async function runPass(env, it) {
     const t = await fetch('https://api.tavily.com/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_KEY },
-      body: JSON.stringify({ query: it.query, max_results: 10, search_depth: 'basic' })
+      body: JSON.stringify({ query: it.query, max_results: 8, search_depth: 'basic' })
     });
     const td = await t.json().catch(() => ({}));
-    if (!t.ok) return { error: 'The web search service returned an error (' + t.status + ').' };
-    const docs = (td.results || []).map((r, i) => ({ id: String(i), data: { title: String(r.title || ''), url: String(r.url || ''), text: String(r.content || '').slice(0, 1500) } }));
+    if (!t.ok) return { error: 'The web search service returned an error (' + t.status + ').', code: 'tavily_' + t.status };
+    const docs = (td.results || []).map((r, i) => ({ id: String(i), data: { title: String(r.title || ''), url: String(r.url || ''), text: String(r.content || '').slice(0, 900) } }));
     const c = await fetch('https://api.cohere.com/v2/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.COHERE_KEY },
-      body: JSON.stringify({ model: env.MODEL || CFG.MODEL, messages: [{ role: 'user', content: it.prompt }], temperature: 0.1, documents: docs })
+      body: JSON.stringify({ model: env.MODEL || CFG.MODEL, messages: [{ role: 'user', content: it.prompt }], temperature: 0, max_tokens: 3500, documents: docs })
     });
     const cd = await c.json().catch(() => ({}));
-    if (!c.ok) return { error: 'Cohere returned an error: ' + (cd.message || c.status) };
+    if (!c.ok) return { error: 'Cohere returned an error: ' + (cd.message || c.status), code: 'cohere_' + c.status };
     return { docs, text: (cd.message?.content || []).map(x => x.text || '').join('') };
-  } catch { return { error: 'A network error interrupted this search.' }; }
+  } catch { return { error: 'A network error interrupted this search.', code: 'network' }; }
 }
 
 export default {
@@ -97,7 +84,7 @@ export default {
       const now = new Date(), days = [];
       for (let i = 0; i < 30; i++) days.push(new Date(now - i * 864e5).toISOString().slice(0, 10));
       const [rows, runs, passes, users, gm] = await Promise.all([Promise.all(days.map(d => kv.get('day:' + d))), num(kv, 'stat:runs'), num(kv, 'stat:passes'), num(kv, 'stat:users'), num(kv, `g:${now.toISOString().slice(0, 7)}`)]);
-      const list = days.map((d, i) => { let r = {}; try { r = JSON.parse(rows[i] || '{}'); } catch {} return { day: d, passes: r.passes || 0, runs: r.runs || 0, people: (r.users || []).length, limited: r.limited || 0, errors: r.errors || 0, majors: r.majors || {} }; });
+      const list = days.map((d, i) => { let r = {}; try { r = JSON.parse(rows[i] || '{}'); } catch {} return { day: d, passes: r.passes || 0, runs: r.runs || 0, people: (r.users || []).length, newPeople: r.newUsers || 0, limited: r.limited || 0, errors: r.errors || 0, errTypes: r.errTypes || {}, majors: r.majors || {} }; });
       const majors = {};
       list.forEach(r => Object.entries(r.majors).forEach(([k, v]) => { majors[k] = (majors[k] || 0) + v; }));
       return out({ totals: { runs, passes, users }, month: { used: gm, max: CFG.GLOBAL_MONTH, perIpMonth: CFG.PER_IP_MONTH, perIpDay: CFG.PER_IP_DAY }, days: list.reverse(), majors: Object.entries(majors).sort((a, b) => b[1] - a[1]).slice(0, 20) });
@@ -121,22 +108,28 @@ export default {
       if (q.minLeft < 1) return deny({ error: 'Many people are searching right now. Try again in a minute.', retry: true, quota: pub(q) });
 
       const n = Math.min(items.length, q.dayLeft, q.minLeft);
-      const left = { ...q, monthLeft: q.monthLeft - n, dayLeft: q.dayLeft - n };
-      await Promise.all([
-        bump(kv, `i:${ip}:${q.m}`, n, 40 * DAY), bump(kv, `i:${ip}:${q.day}`, n, 2 * DAY),
-        bump(kv, `g:${q.m}`, n, 40 * DAY), bump(kv, q.minKey, n, 120), bump(kv, 'stat:passes', n),
-        body.newRun ? bump(kv, 'stat:runs') : null,
-        kv.get(`seen:${ip}`).then(async s => { if (!s) { await kv.put(`seen:${ip}`, '1'); await bump(kv, 'stat:users'); } })
-      ]);
+      await bump(kv, q.minKey, n, 120);
       const results = await Promise.all(items.slice(0, n).map(it => runPass(env, it)));
+      const ok = results.filter(r => !r.error).length;
+
+      let isNew = false;
+      if (ok) await Promise.all([
+        bump(kv, `i:${ip}:${q.m}`, ok, 40 * DAY), bump(kv, `i:${ip}:${q.day}`, ok, 2 * DAY),
+        bump(kv, `g:${q.m}`, ok, 40 * DAY), bump(kv, 'stat:passes', ok),
+        body.newRun ? bump(kv, 'stat:runs') : null,
+        kv.get(`seen:${ip}`).then(async s => { if (!s) { isNew = true; await kv.put(`seen:${ip}`, '1'); await bump(kv, 'stat:users'); } })
+      ]);
       await logDay(kv, q.day, d => {
-        d.passes += n; d.errors += results.filter(r => r.error).length; addUser(d, ip);
-        if (body.newRun) {
+        d.passes += ok; d.errors += n - ok; addUser(d, ip);
+        if (isNew) d.newUsers++;
+        results.forEach(r => { if (r.error) d.errTypes[r.code] = (d.errTypes[r.code] || 0) + 1; });
+        if (body.newRun && ok) {
           d.runs++;
           const mj = String(body.major || '').toLowerCase().trim().slice(0, 60);
           if (mj && (d.majors[mj] || Object.keys(d.majors).length < 200)) d.majors[mj] = (d.majors[mj] || 0) + 1;
         }
       });
+      const left = { ...q, monthLeft: q.monthLeft - ok, dayLeft: q.dayLeft - ok };
       return out({ results, trimmed: n < items.length, quota: pub(left) });
     }
     return out({ error: 'Not found.' }, 404);
