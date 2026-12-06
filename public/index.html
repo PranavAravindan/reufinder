@@ -330,7 +330,7 @@ async function find(e) {
     await sleep(1500);
   }
   const have = countFor(mk), c = cfg();
-  const why = !stopFlag ? 'Stopped.' : have >= goal ? 'Goal reached.' : dry >= 2 ? 'Stopped early because new searches stopped finding anything.' : 'Done.';
+  const why = fail && !total ? 'Search failed.' : !stopFlag ? 'Stopped.' : have >= goal ? 'Goal reached.' : dry >= 2 ? 'Stopped early because new searches stopped finding anything.' : 'Done.';
   setStatus(`${why} ${total} new postings saved, ${have} total for ${major}.` + note + (fail ? ' Problem: ' + fail : '') + (c.cohere && !c.tavily ? ' Links came from Cohere\u2019s memory, so confirm each one.' : '') + (stopFlag && have < goal && !fail && k < queue.length ? ' Press Find REUs again to continue.' : ''), !!fail && !total);
   stopFlag = false; busy(false);
 }
