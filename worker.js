@@ -3,9 +3,9 @@ const CFG = {
   GLOBAL_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE)),
   PER_IP_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE) / USERS),
   PER_IP_DAY: PASSES_PER_SEARCH,
-  GLOBAL_PER_MIN: 25,            
+  GLOBAL_PER_MIN: 25,           
   MAX_ITEMS: PASSES_PER_SEARCH,
-  MODEL: 'llama-3.3-70b-versatile', 
+  MODEL: 'openai/gpt-oss-120b', 
   LLM_URL: 'https://api.groq.com/openai/v1/chat/completions'
 };
 
@@ -55,7 +55,7 @@ async function runPass(env, it) {
     const c = await fetch(env.LLM_URL || CFG.LLM_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LLM_KEY },
-      body: JSON.stringify({ model: env.LLM_MODEL || CFG.MODEL, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 3000 })
+      body: JSON.stringify({ model: env.LLM_MODEL || CFG.MODEL, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 4500, ...(/gpt-oss/.test(env.LLM_MODEL || CFG.MODEL) ? { reasoning_effort: 'low' } : {}) })
     });
     const cd = await c.json().catch(() => ({}));
     if (!c.ok) return { error: c.status === 429 ? 'The AI service hit a rate limit (429). Try again shortly.' : 'The AI service returned an error: ' + (cd.error?.message || c.status), code: 'llm_' + c.status };
