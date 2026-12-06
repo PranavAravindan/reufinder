@@ -6,101 +6,148 @@
 <meta name="robots" content="noindex, nofollow">
 <title>REU Finder admin</title>
 <style>
-:root{--bg:#eef1f4;--panel:#fff;--ink:#18222c;--muted:#5b6874;--line:#d3dae1;--accent:#0e6a5a;--accent-ink:#fff;--soft:#e1f0ec;--err:#a4262c;--warn:#9a5b00}
-@media (prefers-color-scheme:dark){:root{--bg:#12181d;--panel:#1a2229;--ink:#e6ebef;--muted:#9aa7b3;--line:#2c3740;--accent:#5fc2ab;--accent-ink:#0b1a16;--soft:#1d3a34;--err:#ff8f94;--warn:#f0b955}}
+:root{--bg:#fafafa;--panel:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--hover:#f3f4f6;--accent:#2563eb;--accent-ink:#fff;--soft:#eff4ff;--ok:#15803d;--warn:#b45309;--warn-bg:#fef3c7;--err:#b91c1c;--err-bg:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--panel:#14171c;--ink:#e8eaed;--muted:#9097a1;--line:#262b33;--hover:#1b1f26;--accent:#6b9bff;--accent-ink:#0b1220;--soft:#18233b;--ok:#4ade80;--warn:#fbbf24;--warn-bg:#33270c;--err:#f87171;--err-bg:#3a1517}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 clamp(12px,3vw,32px) 48px}
-h1{font:600 26px/1.2 Georgia,serif;margin:0}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:26px 0 16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+:root{padding-top:env(safe-area-inset-top,0px)}
 button,input{font:inherit;color:inherit}
-button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer}
-button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
-input{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
-.login{max-width:380px;margin:12vh auto 0;display:flex;flex-direction:column;gap:10px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
-.card b{display:block;font-size:26px;line-height:1.2}
-.card span{color:var(--muted);font-size:13px}
-.bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin:8px 0 4px}
-.bar i{display:block;height:100%;background:var(--accent)}
-.bar.hot i{background:var(--warn)}
-table{border-collapse:collapse;width:100%;font-size:14px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:500}
+button:hover{background:var(--hover)}
+button.primary,button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+nav{display:flex;align-items:center;gap:8px;padding:12px clamp(12px,3vw,32px);border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+nav b{font-size:16px;font-weight:650;margin-right:auto}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+main{max-width:1200px;margin:0 auto;padding:24px clamp(12px,3vw,32px) 56px}
+.box,.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.box h2{font-size:14px;font-weight:600;margin:0 0 10px}
+.login{max-width:360px;margin:14vh auto 0;display:flex;flex-direction:column;gap:10px}
+.login h1{font-size:20px;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+.card{margin:0}.card b{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em;line-height:1.25}
+.card span{color:var(--muted);font-size:13px}.card i{font-style:normal;font-size:12px;margin-left:6px}
+.up{color:var(--ok)}.down{color:var(--err)}
+.alert{padding:12px 14px;border-radius:8px;margin-bottom:14px;background:var(--err-bg);color:var(--err)}
+.alert.warn{background:var(--warn-bg);color:var(--warn)}
+.alert ul{margin:6px 0 0;padding-left:18px}
+.bar{height:8px;background:var(--hover);border-radius:4px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent)}.bar.hot i{background:var(--warn)}
+table{border-collapse:collapse;width:100%}
 th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
-th{background:var(--soft)}
-td.r,th.r{text-align:right}
-.err{color:var(--err);min-height:20px}
-.muted{color:var(--muted);font-size:13px}
-.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
-@media(max-width:800px){.grid{grid-template-columns:1fr}}
-.scroll{overflow:auto;max-height:420px}
-svg text{fill:var(--muted);font-size:10px}
-svg rect{fill:var(--accent)}
+th{color:var(--muted);font-weight:600;font-size:13px}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.scroll{overflow:auto;max-height:380px}
+.err{color:var(--err);min-height:20px}.muted{color:var(--muted);font-size:13px}
+svg text{fill:var(--muted);font-size:10px}.s1{fill:var(--accent)}.s2{fill:var(--err)}
+.key{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 10px}
 </style>
 </head>
 <body>
 <div id="login" class="box login">
   <h1>Admin</h1>
-  <p class="muted" style="margin:0">Enter the ADMIN_KEY you set in Cloudflare.</p>
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <p class="muted" style="margin:0">Enter the ADMIN_KEY secret from your Worker.</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
   <button class="primary" id="go">Open dashboard</button>
   <div class="err" id="err" role="alert"></div>
 </div>
 
 <div id="app" hidden>
-  <header><h1>REU Finder usage</h1><div><button id="refresh">Refresh</button> <button id="csv">Export CSV</button> <button id="out">Log out</button></div></header>
+<nav>
+  <b>REU Finder admin</b>
+  <div class="seg" role="group" aria-label="Time range"><button id="r7" class="on">7 days</button><button id="r30">30 days</button></div>
+  <button id="refresh">Refresh</button><button id="csv">Export CSV</button><button id="out">Log out</button>
+</nav>
+<main>
+  <div id="alerts"></div>
   <div class="cards" id="cards"></div>
-  <div class="box"><b>Free-plan budget this month</b><div class="bar" id="mbar"><i></i></div><div class="muted" id="mtxt"></div></div>
-  <div class="box"><b>Passes per day, last 30 days</b><div id="chart"></div></div>
+  <div class="box"><h2>Free-plan budget this month</h2><div class="bar" id="mbar"><i></i></div><div class="muted" id="mtxt"></div></div>
+  <div class="box"><h2>Passes per day <span class="muted"><span class="key" style="background:var(--accent)"></span>Successful<span class="key" style="background:var(--err)"></span>Failed</span></h2><div id="chart"></div></div>
   <div class="grid">
-    <div class="box"><b>Daily detail</b><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Searches</th><th class="r">Passes</th><th class="r">People</th><th class="r">Limit hits</th><th class="r">Errors</th></tr></thead><tbody id="rows"></tbody></table></div></div>
-    <div class="box"><b>Top majors searched (30 days)</b><div class="scroll"><table><tbody id="majors"></tbody></table></div></div>
+    <div class="box"><h2>Daily detail</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Searches</th><th class="r">Passes</th><th class="r">People</th><th class="r">New</th><th class="r">Limit hits</th><th class="r">Failed</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+    <div>
+      <div class="box"><h2>Failures by cause</h2><table><tbody id="errs"></tbody></table></div>
+      <div class="box"><h2>Top majors (30 days)</h2><div class="scroll" style="max-height:240px"><table><tbody id="majors"></tbody></table></div></div>
+    </div>
   </div>
-  <p class="muted">Counts cover the free plan only. Visitors who add their own keys never pass through your Worker, so they are not counted. A search is one press of Find REUs or the first pass of Keep digging; a pass is one Tavily search plus one Cohere call. People are unique IP addresses, stored as short hashes.</p>
+  <p class="muted">Counts cover the free plan only; visitors using their own keys never reach your Worker. A search is one press of Find REUs. A pass is one Tavily search plus one Cohere call, and only fully successful passes use up anyone's allowance. People are unique IP addresses, stored as short hashes.</p>
+</main>
 </div>
 
 <script>
-const $ = s => document.querySelector(s);
-const n = v => (v || 0).toLocaleString();
-let data = null;
+const $ = s => document.querySelector(s), n = v => (v || 0).toLocaleString();
+const HINT = {
+  tavily_401: 'Tavily rejected the key. Check the TAVILY_KEY secret.', tavily_429: 'Tavily rate limit reached.',
+  tavily_432: 'Tavily plan limit reached.', tavily_433: 'Tavily pay-as-you-go limit reached.',
+  cohere_401: 'Cohere rejected the key. Check the COHERE_KEY secret.', cohere_429: 'Cohere rate limit or monthly cap reached.',
+  network: 'Network error between the Worker and an API.'
+};
+const label = k => HINT[k] || (k.startsWith('tavily_') ? 'Tavily error ' + k.slice(7) : k.startsWith('cohere_') ? 'Cohere error ' + k.slice(7) : k);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let data = null, range = 7;
+
 async function load(pw) {
   const r = await fetch('/api/admin', { headers: { Authorization: 'Bearer ' + pw } });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'Could not load (' + r.status + ')');
   return d;
 }
-function show(d) {
-  data = d;
+const sum = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0);
+const delta = (cur, prev) => !prev ? '' : (() => { const p = Math.round((cur - prev) / prev * 100); return `<i class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p}%</i>`; })();
+
+function show() {
+  const d = data, all = d.days, cur = all.slice(-range), prev = range === 7 ? all.slice(-14, -7) : [];
+  const today = all[all.length - 1];
   $('#login').hidden = true; $('#app').hidden = false;
-  const days = d.days, today = days[days.length - 1], sum = k => days.reduce((a, x) => a + x[k], 0);
-  const cards = [
-    [n(d.totals.runs), 'Searches, all time'], [n(d.totals.passes), 'Passes, all time'], [n(d.totals.users), 'People, all time'],
-    [n(today.runs), 'Searches today'], [n(today.people), 'People today'], [n(sum('runs')), 'Searches, last 30 days'],
-    [n(sum('limited')), 'Limit hits, last 30 days'], [n(sum('errors')), 'Failed passes, last 30 days']
+
+  const errs = {}; cur.forEach(x => Object.entries(x.errTypes || {}).forEach(([k, v]) => errs[k] = (errs[k] || 0) + v));
+  const att = sum(cur, 'passes') + sum(cur, 'errors'), okRate = att ? Math.round(sum(cur, 'passes') / att * 100) : 100;
+  const A = [];
+  const recent = {}; all.slice(-2).forEach(x => Object.entries(x.errTypes || {}).forEach(([k, v]) => recent[k] = (recent[k] || 0) + v));
+  if (Object.keys(recent).length) A.push(`<div class="alert"><b>Failures in the last 2 days</b><ul>${Object.entries(recent).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${n(v)} × ${esc(label(k))}</li>`).join('')}</ul></div>`);
+  const dim = new Date(+today.day.slice(0, 4), +today.day.slice(5, 7), 0).getDate(), dom = +today.day.slice(8, 10);
+  const proj = Math.round(d.month.used / dom * dim), pct = Math.min(100, Math.round(d.month.used / d.month.max * 100));
+  if (proj > d.month.max) A.push(`<div class="alert warn">At this pace the shared budget runs out before month end (projected ${n(proj)} of ${n(d.month.max)} passes). Consider lowering per-person limits.</div>`);
+  $('#alerts').innerHTML = A.join('');
+
+  const C = [
+    [n(sum(cur, 'runs')) + delta(sum(cur, 'runs'), sum(prev, 'runs')), `Searches, ${range} days`],
+    [n(Math.max(...cur.map(x => x.people))) + delta(Math.max(...cur.map(x => x.people)), prev.length ? Math.max(...prev.map(x => x.people)) : 0), 'Most people in one day'],
+    [n(sum(cur, 'newPeople')), 'New people'],
+    [okRate + '%', 'Pass success rate'],
+    [n(sum(cur, 'limited')), 'Limit hits'],
+    [n(today.runs) + ' / ' + n(today.people), 'Searches / people today'],
+    [n(d.totals.runs) + ' / ' + n(d.totals.users), 'All time: searches / people']
   ];
-  $('#cards').innerHTML = cards.map(c => `<div class="card"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('');
-  const pct = Math.min(100, Math.round(d.month.used / d.month.max * 100));
+  $('#cards').innerHTML = C.map(c => `<div class="card"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('');
+
   $('#mbar').className = 'bar' + (pct >= 80 ? ' hot' : ''); $('#mbar i').style.width = pct + '%';
-  $('#mtxt').textContent = `${n(d.month.used)} of ${n(d.month.max)} passes used (${pct}%). Each person gets ${d.month.perIpMonth} a month and ${d.month.perIpDay} a day.`;
-  const max = Math.max(1, ...days.map(x => x.passes)), w = 900, h = 150, bw = w / days.length;
-  $('#chart').innerHTML = `<svg viewBox="0 0 ${w} ${h + 18}" width="100%" role="img" aria-label="Passes per day">` + days.map((x, i) => {
-    const bh = Math.round(x.passes / max * h);
-    return `<rect x="${i * bw + 2}" y="${h - bh}" width="${bw - 4}" height="${bh}"><title>${x.day}: ${x.passes} passes</title></rect>` + (i % 5 === 0 ? `<text x="${i * bw}" y="${h + 13}">${x.day.slice(5)}</text>` : '');
+  $('#mtxt').textContent = `${n(d.month.used)} of ${n(d.month.max)} passes used (${pct}%), on pace for about ${n(proj)}. Each person gets ${d.month.perIpMonth} a month and ${d.month.perIpDay} a day.`;
+
+  const max = Math.max(1, ...cur.map(x => x.passes + x.errors)), w = 900, h = 150, bw = w / cur.length, step = range === 7 ? 1 : 5;
+  $('#chart').innerHTML = `<svg viewBox="0 0 ${w} ${h + 18}" width="100%" role="img" aria-label="Passes per day">` + cur.map((x, i) => {
+    const a = Math.round(x.passes / max * h), b = Math.round(x.errors / max * h), g = range === 7 ? 14 : 4;
+    return `<rect class="s1" x="${i * bw + g / 2}" y="${h - a}" width="${bw - g}" height="${a}"><title>${x.day}: ${x.passes} ok, ${x.errors} failed</title></rect><rect class="s2" x="${i * bw + g / 2}" y="${h - a - b}" width="${bw - g}" height="${b}"></rect>` + (i % step === 0 ? `<text x="${i * bw}" y="${h + 13}">${x.day.slice(5)}</text>` : '');
   }).join('') + '</svg>';
-  $('#rows').innerHTML = days.slice().reverse().map(x => `<tr><td>${x.day}</td><td class="r">${n(x.runs)}</td><td class="r">${n(x.passes)}</td><td class="r">${n(x.people)}</td><td class="r">${n(x.limited)}</td><td class="r">${n(x.errors)}</td></tr>`).join('');
-  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  $('#rows').innerHTML = cur.slice().reverse().map(x => `<tr><td>${x.day}</td><td class="r">${n(x.runs)}</td><td class="r">${n(x.passes)}</td><td class="r">${n(x.people)}</td><td class="r">${n(x.newPeople)}</td><td class="r">${n(x.limited)}</td><td class="r">${n(x.errors)}</td></tr>`).join('');
+  const E = Object.entries(errs).sort((a, b) => b[1] - a[1]);
+  $('#errs').innerHTML = E.length ? E.map(([k, v]) => `<tr><td>${esc(label(k))}</td><td class="r">${n(v)}</td></tr>`).join('') : '<tr><td class="muted">No failures in this range.</td></tr>';
   $('#majors').innerHTML = d.majors.length ? d.majors.map(m => `<tr><td>${esc(m[0])}</td><td class="r">${n(m[1])}</td></tr>`).join('') : '<tr><td class="muted">No searches yet.</td></tr>';
 }
 async function enter(pw) {
-  try { show(await load(pw)); sessionStorage.setItem('reu.admin', pw); $('#err').textContent = ''; }
+  try { data = await load(pw); sessionStorage.setItem('reu.admin', pw); $('#err').textContent = ''; show(); }
   catch (e) { sessionStorage.removeItem('reu.admin'); $('#login').hidden = false; $('#app').hidden = true; $('#err').textContent = e.message; }
 }
+const setRange = r => { range = r; $('#r7').className = r === 7 ? 'on' : ''; $('#r30').className = r === 30 ? 'on' : ''; if (data) show(); };
+$('#r7').onclick = () => setRange(7); $('#r30').onclick = () => setRange(30);
 $('#go').onclick = () => enter($('#pw').value);
 $('#pw').onkeydown = e => { if (e.key === 'Enter') enter($('#pw').value); };
 $('#refresh').onclick = () => enter(sessionStorage.getItem('reu.admin') || '');
 $('#out').onclick = () => { sessionStorage.removeItem('reu.admin'); location.reload(); };
 $('#csv').onclick = () => {
-  const t = ['day,searches,passes,people,limit_hits,errors', ...data.days.map(x => [x.day, x.runs, x.passes, x.people, x.limited, x.errors].join(','))].join('\n');
+  const t = ['day,searches,passes,people,new_people,limit_hits,failed', ...data.days.map(x => [x.day, x.runs, x.passes, x.people, x.newPeople, x.limited, x.errors].join(','))].join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'reu-usage.csv'; a.click();
 };
 const saved = sessionStorage.getItem('reu.admin'); if (saved) enter(saved);
