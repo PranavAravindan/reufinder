@@ -71,7 +71,7 @@ svg text{fill:var(--muted);font-size:10px}.s1{fill:var(--accent)}.s2{fill:var(--
       <div class="box"><h2>Top majors (30 days)</h2><div class="scroll" style="max-height:240px"><table><tbody id="majors"></tbody></table></div></div>
     </div>
   </div>
-  <p class="muted">Counts cover the free plan only; visitors using their own keys never reach your Worker. A search is one press of Find REUs. A pass is one Tavily search plus one Cohere call, and only fully successful passes use up anyone's allowance. People are unique IP addresses, stored as short hashes.</p>
+  <p class="muted">Counts cover the free plan only; visitors using their own keys never reach your Worker. A search is one press of Find REUs. A pass is one Tavily search plus one AI call, and only fully successful passes use up anyone's allowance. People are unique IP addresses, stored as short hashes.</p>
 </main>
 </div>
 
@@ -80,10 +80,10 @@ const $ = s => document.querySelector(s), n = v => (v || 0).toLocaleString();
 const HINT = {
   tavily_401: 'Tavily rejected the key. Check the TAVILY_KEY secret.', tavily_429: 'Tavily rate limit reached.',
   tavily_432: 'Tavily plan limit reached.', tavily_433: 'Tavily pay-as-you-go limit reached.',
-  cohere_401: 'Cohere rejected the key. Check the COHERE_KEY secret.', cohere_429: 'Cohere rate limit or monthly cap reached.',
+  llm_401: 'The AI service rejected the key. Check the LLM_KEY secret.', llm_429: 'AI service rate or token limit reached.', llm_404: 'AI model not found. Check the LLM_MODEL variable.', llm_400: 'AI service rejected the request.', llm_413: 'Request too large for the AI model.',
   network: 'Network error between the Worker and an API.'
 };
-const label = k => HINT[k] || (k.startsWith('tavily_') ? 'Tavily error ' + k.slice(7) : k.startsWith('cohere_') ? 'Cohere error ' + k.slice(7) : k);
+const label = k => HINT[k] || (k.startsWith('tavily_') ? 'Tavily error ' + k.slice(7) : k.startsWith('llm_') ? 'AI service error ' + k.slice(4) : k);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let data = null, range = 7;
 
