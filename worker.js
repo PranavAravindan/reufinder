@@ -3,9 +3,10 @@ const CFG = {
   GLOBAL_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE)),
   PER_IP_MONTH: Math.floor(FREE_MONTH * (1 - RESERVE) / USERS),
   PER_IP_DAY: PASSES_PER_SEARCH,
-  GLOBAL_PER_MIN: 18,            
+  GLOBAL_PER_MIN: 25,            
   MAX_ITEMS: PASSES_PER_SEARCH,
-  MODEL: 'command-a-plus-05-2026' 
+  MODEL: 'llama-3.3-70b-versatile', 
+  LLM_URL: 'https://api.groq.com/openai/v1/chat/completions'
 };
 
 const DAY = 86400;
@@ -49,14 +50,16 @@ async function runPass(env, it) {
     const td = await t.json().catch(() => ({}));
     if (!t.ok) return { error: 'The web search service returned an error (' + t.status + ').', code: 'tavily_' + t.status };
     const docs = (td.results || []).map((r, i) => ({ id: String(i), data: { title: String(r.title || ''), url: String(r.url || ''), text: String(r.content || '').slice(0, 900) } }));
-    const c = await fetch('https://api.cohere.com/v2/chat', {
+    if (!docs.length) return { docs, text: '[]' }; // nothing to extract, so skip the AI call
+    const content = 'Search results:\n\n' + docs.map((d, i) => `[${i + 1}] ${d.data.title}\n${d.data.url}\n${d.data.text}`).join('\n\n') + '\n\n' + it.prompt;
+    const c = await fetch(env.LLM_URL || CFG.LLM_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.COHERE_KEY },
-      body: JSON.stringify({ model: env.MODEL || CFG.MODEL, messages: [{ role: 'user', content: it.prompt }], temperature: 0, max_tokens: 3500, documents: docs })
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LLM_KEY },
+      body: JSON.stringify({ model: env.LLM_MODEL || CFG.MODEL, messages: [{ role: 'user', content }], temperature: 0, max_tokens: 3000 })
     });
     const cd = await c.json().catch(() => ({}));
-    if (!c.ok) return { error: 'Cohere returned an error: ' + (cd.message || c.status), code: 'cohere_' + c.status };
-    return { docs, text: (cd.message?.content || []).map(x => x.text || '').join('') };
+    if (!c.ok) return { error: c.status === 429 ? 'The AI service hit a rate limit (429). Try again shortly.' : 'The AI service returned an error: ' + (cd.error?.message || c.status), code: 'llm_' + c.status };
+    return { docs, text: cd.choices?.[0]?.message?.content || '' };
   } catch { return { error: 'A network error interrupted this search.', code: 'network' }; }
 }
 
